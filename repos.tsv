@@ -1,0 +1,9 @@
+aiohttp	https://github.com/aio-libs/aiohttp.git	fc67cfdfd7d4bbf53ef76515fae69726626fe256
+click	https://github.com/pallets/click.git	04ef3a6f473deb2499721a8d11f92a7d2c0912f2
+fastapi	https://github.com/fastapi/fastapi.git	c3c9dd6b1a08bcda766e7b43eafe72c4c5e9e193
+flask	https://github.com/pallets/flask.git	258d68b6ff5e2244386540f48b48bab90d6ab827
+httpx	https://github.com/encode/httpx.git	b5addb64f0161ff6bfe94c124ef76f6a1fba5254
+model2vec	https://github.com/MinishLab/model2vec.git	b3012ee04e41c634383a5d735cb3c7c51e806a18
+pydantic	https://github.com/pydantic/pydantic.git	82c15f0ba8a9f8d8d6ba595df73ad20e2ee2eccf
+requests	https://github.com/psf/requests.git	ef439eb779c1eba7cbdeeeb302b11e1e061b4b7d
+starlette	https://github.com/encode/starlette.git	1894d0d89badf43bc8bfe03ed221a8b2e100b2ab
