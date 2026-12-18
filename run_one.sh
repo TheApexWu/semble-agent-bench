@@ -13,6 +13,7 @@ PY=${PY:-python3}
 MODEL=${MODEL:-claude-sonnet-5-5}
 # semble_instructions_22a6c4c.md reproduces the #348 numbers; semble_instructions_main.md is the text semble ships now
 INSTRUCTIONS=${INSTRUCTIONS:-$HERE/semble_instructions_22a6c4c.md}
+[ -f "$INSTRUCTIONS" ] || { echo "INSTRUCTIONS file not found: $INSTRUCTIONS"; exit 1; }
 [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_API_KEY:-}" ] || { echo "set CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY"; exit 1; }
 mkdir -p "$OUT" "$HERE/cc-config"
 NAME=$ARM-$QID-r$REP
