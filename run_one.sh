@@ -11,6 +11,9 @@ CLAUDE_BIN=${CLAUDE_BIN:-claude}
 SEMBLE_BIN=${SEMBLE_BIN:-$(command -v semble)}
 PY=${PY:-python3}
 MODEL=${MODEL:-claude-sonnet-5-5}
+# semble_instructions_22a6c4c.md reproduces the #348 numbers; semble_instructions_main.md is the text semble ships now
+INSTRUCTIONS=${INSTRUCTIONS:-$HERE/semble_instructions_22a6c4c.md}
+[ -f "$INSTRUCTIONS" ] || { echo "INSTRUCTIONS file not found: $INSTRUCTIONS"; exit 1; }
 [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_API_KEY:-}" ] || { echo "set CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY"; exit 1; }
 mkdir -p "$OUT" "$HERE/cc-config"
 NAME=$ARM-$QID-r$REP
@@ -29,7 +32,7 @@ case $ARM in
   semble)
     [ -n "$SEMBLE_BIN" ] || { echo "semble not found: set SEMBLE_BIN"; exit 1; }
     printf '{"mcpServers": {"semble": {"type": "stdio", "command": "%s", "args": []}}}\n' "$SEMBLE_BIN" > "$CFG/mcp-semble.json"
-    ARGS+=(--mcp-config "$CFG/mcp-semble.json" --append-system-prompt "$(cat "$HERE/semble_instructions.md")"
+    ARGS+=(--mcp-config "$CFG/mcp-semble.json" --append-system-prompt "$(cat "$INSTRUCTIONS")"
            --allowedTools mcp__semble__search mcp__semble__find_related) ;;
   *) echo "unknown arm $ARM"; exit 1 ;;
 esac

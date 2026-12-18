@@ -4,7 +4,9 @@ Each run gives a fresh headless Claude Code session (Sonnet 5.5) one question an
 "Which file(s) implement this? Answer with repo-relative paths only." Two arms:
 
 - **stock**: Read, Grep, Glob only.
-- **semble**: the same tools plus the semble MCP server, with `semble_instructions.md` (semble's agent instructions) appended to the system prompt.
+- **semble**: the same tools plus the semble MCP server, with semble's agent instructions appended to the system prompt:
+  `semble_instructions_22a6c4c.md` by default (the text used for the numbers below), or set
+  `INSTRUCTIONS=semble_instructions_main.md` for the text semble ships since #345 (`src/semble/agents/body_mcp.md` at 3d5e008).
 
 A run is correct when its final answer names a file in the query's `relevant` list. The primary metric is total
 billed tokens (input + output + cache read + cache creation, from the run's `result` event) per correct answer,
@@ -46,7 +48,7 @@ python3 memorization_check.py
    snake_case/CamelCase name from the repo, since grep can then find the file without understanding the question.
 4. Schedule, run and grade as above. Query ids listed in `exclude.txt` are dropped before grading.
 
-## What we got (semble 22a6c4c, details in #348)
+## What we got (semble 0.9.0 at 22a6c4c, before #344 and #345; details in #348)
 
 | repo set | tokens per correct answer, semble / stock | 95% CI | accuracy, stock / semble |
 |---|---|---|---|
@@ -70,8 +72,8 @@ On the private repo that happened in 18.
 | `grade.py` | correctness, tokens, controls, bootstrap; writes `graded.json` |
 | `memorization_check.py` | first-call hits and greps for identifiers the question never mentions |
 | `sample_targets.py`, `leak_check.py` | building and checking a new question set |
-| `semble_instructions.md` | what the semble arm is told |
+| `semble_instructions_22a6c4c.md`, `semble_instructions_main.md` | what the semble arm is told: the version used here, and the current one |
 | `queries.public.jsonl`, `repos.tsv` | the public question set and the pinned repos |
 
-Settings you can change through the environment: `MODEL` (default `claude-sonnet-5-5`), `CLAUDE_BIN`, `SEMBLE_BIN`,
+Settings you can change through the environment: `MODEL` (default `claude-sonnet-5-5`), `INSTRUCTIONS`, `CLAUDE_BIN`, `SEMBLE_BIN`,
 `REPOS_ROOT`, `QUERIES`, `OUT`, `WORKERS`, `PY`.
