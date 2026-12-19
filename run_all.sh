@@ -25,12 +25,15 @@ PY
 }
 # 2. smoke on the first query, both arms
 Q1=$("$PY" -c "import json,sys;print(json.loads(open(sys.argv[1]).readline())['id'])" "$QUERIES")
-for arm in stock semble; do
+ARMS=${ARMS:-"stock semble"}
+for arm in $ARMS; do
   bash "$HERE/run_one.sh" $arm "$Q1" 0 >> "$LOG" 2>&1
   v=$(ok_run "$OUT/$arm-$Q1-r0.transcript.jsonl"); say "smoke $arm: $v"
   case $v in ok) ;; *) say "SMOKE FAILED, stopping"; exit 1 ;; esac
 done
-grep -q 'mcp__semble__search' "$OUT/semble-$Q1-r0.transcript.jsonl" && say "smoke semble used semble" || say "WARN smoke semble did not call semble"
+for arm in $ARMS; do [ "$arm" = stock ] && continue
+  grep -q 'mcp__semble__search' "$OUT/$arm-$Q1-r0.transcript.jsonl" && say "smoke $arm used semble" || say "WARN smoke $arm did not call semble"
+done
 # 3. the schedule
 one () {
   arm=$1 q=$2 rep=$3

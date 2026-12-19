@@ -61,7 +61,7 @@ def final_result(path):
         if d.get("type") == "result": res = d
     return res
 
-NAME_RE = re.compile(r".*/(stock|semble)-(.+)-r(\d+)\.transcript\.jsonl$")
+NAME_RE = re.compile(r".*/([a-z_]+)-([A-Za-z0-9]+)-r(\d+)\.transcript\.jsonl$")
 rows = []
 for f in sorted(glob.glob(f"{OUT}/*.transcript.jsonl")):
     m = NAME_RE.match(f)
@@ -79,7 +79,8 @@ for f in sorted(glob.glob(f"{OUT}/*.transcript.jsonl")):
     q = Q[qid]; text = (res or {}).get("result", "") if res and not res.get("is_error") else ""
     rows.append(dict(arm=arm, qid=qid, rep=int(rep), ok=bool(res) and not res.get("is_error"), correct=correct(answer_paths(text, q), q),
                      tokens=tok, cost=(res or {}).get("total_cost_usd", 0.0), tr_tokens=tool_result_tokens(lines), ntools=len(tools),
-                     semble_calls=sum(t.startswith("mcp__semble") for t in tools), secs=((res or {}).get("duration_ms") or 0) / 1000, cat=q["category"]))
+                     semble_calls=sum(t.startswith("mcp__semble") for t in tools), secs=((res or {}).get("duration_ms") or 0) / 1000, cat=q["category"],
+                     first_tool=tools[0] if tools else None, used_grep="Grep" in tools, used_semble=any(t.startswith("mcp__semble") for t in tools)))
 json.dump(rows, open(f"{HERE}/graded.json", "w"), indent=0)
 
 # Grader controls. Positive: the key itself is graded correct. Negative: each answer graded against another
@@ -100,21 +101,33 @@ def summ(rs):
     return dict(n=n, errors=sum(not r["ok"] for r in rs), acc=c / n, correct=c, tokens_total=t, tok_per_run=t / n, tok_per_correct=t / max(c, 1),
                 cost_per_correct=sum(r["cost"] for r in rs) / max(c, 1), tr_per_run=sum(r["tr_tokens"] for r in rs) / n,
                 tools_per_run=sum(r["ntools"] for r in rs) / n, semble_share=sum(r["semble_calls"] > 0 for r in rs) / n, secs=st.median(r["secs"] for r in rs))
-S = {a: summ([r for r in rows if r["arm"] == a]) for a in ("stock", "semble")}
+ARMS = sorted({r["arm"] for r in rows}, key=lambda a: (a != "stock", a))
+S = {a: summ([r for r in rows if r["arm"] == a]) for a in ARMS}
 for a, s in S.items(): print(a, {k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()})
-ratio = S["semble"]["tok_per_correct"] / S["stock"]["tok_per_correct"]
-print(f"PRIMARY tokens/correct semble/stock = {ratio:.3f}")
 rng = random.Random(11); qs = sorted({r["qid"] for r in rows}); by = {(r["arm"], r["qid"]): [] for r in rows}
 for r in rows: by[(r["arm"], r["qid"])].append(r)
 def tpc(a, samp):
     rs = [x for q in samp for x in by.get((a, q), [])]; c = sum(x["correct"] for x in rs)
     return sum(x["tokens"] for x in rs) / max(c, 1)
-bs = sorted(tpc("semble", s) / tpc("stock", s) for s in ([rng.choice(qs) for _ in qs] for _ in range(2000)))
-print(f"95% bootstrap CI (paired, over queries): {bs[50]:.3f} - {bs[1949]:.3f}")
-print(f"tool-result tokens per run: semble/stock = {S['semble']['tr_per_run'] / max(S['stock']['tr_per_run'], 1):.3f}")
-for cat in sorted({q["category"] for q in Q.values()}):
-    a = {arm: [r for r in rows if r["arm"] == arm and r["cat"] == cat] for arm in S}
-    if not all(a.values()): continue
-    s = {arm: summ(v) for arm, v in a.items()}
-    print(cat, "acc stock/semble", round(s["stock"]["acc"], 3), round(s["semble"]["acc"], 3),
-          "| tok/correct ratio", round(s["semble"]["tok_per_correct"] / s["stock"]["tok_per_correct"], 3))
+samples = [[rng.choice(qs) for _ in qs] for _ in range(2000)]
+for arm in [a for a in ARMS if a != "stock"]:
+    if "stock" not in S: break
+    ratio = S[arm]["tok_per_correct"] / S["stock"]["tok_per_correct"]
+    bs = sorted(tpc(arm, s) / tpc("stock", s) for s in samples)
+    print(f"PRIMARY tokens/correct {arm}/stock = {ratio:.3f}  95% bootstrap CI (paired, over queries): {bs[50]:.3f} - {bs[1949]:.3f}"
+          f"  | tool-result tokens per run {arm}/stock = {S[arm]['tr_per_run'] / max(S['stock']['tr_per_run'], 1):.3f}")
+    for cat in sorted({q["category"] for q in Q.values()}):
+        a = {x: [r for r in rows if r["arm"] == x and r["cat"] == cat] for x in ("stock", arm)}
+        if not all(a.values()): continue
+        s = {x: summ(v) for x, v in a.items()}
+        print(f"    {cat:<13} acc stock/{arm} {s['stock']['acc']:.3f} / {s[arm]['acc']:.3f} | tok/correct ratio {s[arm]['tok_per_correct'] / s['stock']['tok_per_correct']:.3f}")
+
+# Tool choice per arm and question type: did the agent grep on symbol questions and use semble on the others?
+print("\ntool choice (share of runs): first tool Grep / first tool semble / used Grep at all / used semble at all / accuracy")
+for arm in ARMS:
+    for cat in sorted({q["category"] for q in Q.values()}):
+        rs = [r for r in rows if r["arm"] == arm and r["cat"] == cat]
+        if not rs: continue
+        n = len(rs); f = lambda k: sum(k(r) for r in rs) / n
+        print(f"  {arm:<14} {cat:<13} n={n:<4} {f(lambda r: r['first_tool'] == 'Grep'):.2f} / {f(lambda r: str(r['first_tool']).startswith('mcp__semble')):.2f}"
+              f" / {f(lambda r: r['used_grep']):.2f} / {f(lambda r: r['used_semble']):.2f} / {f(lambda r: r['correct']):.2f}")

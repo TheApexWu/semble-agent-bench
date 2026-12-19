@@ -12,7 +12,15 @@ SEMBLE_BIN=${SEMBLE_BIN:-$(command -v semble)}
 PY=${PY:-python3}
 MODEL=${MODEL:-claude-sonnet-5-5}
 # semble_instructions_22a6c4c.md reproduces the #348 numbers; semble_instructions_main.md is the text semble ships now
-INSTRUCTIONS=${INSTRUCTIONS:-$HERE/semble_instructions_22a6c4c.md}
+# arm -> instructions: semble = the text behind the #348 numbers; semble_main = what semble ships now;
+# hybrid_small / hybrid_rules = the two wordings proposed in #348. INSTRUCTIONS overrides any of them.
+case $1 in
+  semble_main) DEFAULT_INSTR=semble_instructions_main.md ;;
+  hybrid_small) DEFAULT_INSTR=semble_instructions_hybrid_small.md ;;
+  hybrid_rules) DEFAULT_INSTR=semble_instructions_hybrid_rules.md ;;
+  *) DEFAULT_INSTR=semble_instructions_22a6c4c.md ;;
+esac
+INSTRUCTIONS=${INSTRUCTIONS:-$HERE/$DEFAULT_INSTR}
 [ -f "$INSTRUCTIONS" ] || { echo "INSTRUCTIONS file not found: $INSTRUCTIONS"; exit 1; }
 [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_API_KEY:-}" ] || { echo "set CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY"; exit 1; }
 mkdir -p "$OUT" "$HERE/cc-config"
@@ -29,7 +37,7 @@ CFG=$(mktemp -d "$HERE/cc-config/$NAME.XXXX")
 ARGS=(--restricted --tools Read,Grep,Glob --strict-mcp-config --no-session-persistence --model "$MODEL" --output-format stream-json --verbose)
 case $ARM in
   stock) ;;
-  semble)
+  semble|semble_main|hybrid_small|hybrid_rules)
     [ -n "$SEMBLE_BIN" ] || { echo "semble not found: set SEMBLE_BIN"; exit 1; }
     printf '{"mcpServers": {"semble": {"type": "stdio", "command": "%s", "args": []}}}\n' "$SEMBLE_BIN" > "$CFG/mcp-semble.json"
     ARGS+=(--mcp-config "$CFG/mcp-semble.json" --append-system-prompt "$(cat "$INSTRUCTIONS")"
